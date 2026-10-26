@@ -46,7 +46,7 @@ func TestFakeInitializrFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	var output bytes.Buffer
-	config, err := cli.RunWizard(strings.NewReader("demo\n"+strings.Repeat("\n", 9)+"1\n1\n\ny\n"), &output, metadata, t.TempDir(), cli.Theme{})
+	config, err := cli.RunWizard(strings.NewReader("demo\n"+strings.Repeat("\n", 9)+"web\n\n\ny\n"), &output, metadata, t.TempDir(), cli.Theme{})
 	if err != nil {
 		t.Fatal(err)
 	}

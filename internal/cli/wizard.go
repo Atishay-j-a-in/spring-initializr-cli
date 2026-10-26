@@ -159,28 +159,25 @@ func projectTypes(capability initializr.SelectCapability) initializr.SelectCapab
 }
 
 func chooseDependencies(p *Prompter, capability initializr.DependencyCapability) ([]string, error) {
-	groups := make([]string, len(capability.Values))
-	for i, group := range capability.Values {
-		groups[i] = group.Name
+	var items []SearchItem
+	var ids []string
+	for _, group := range capability.Values {
+		for _, dependency := range group.Values {
+			items = append(items, SearchItem{
+				Display:     fmt.Sprintf("%s / %s (%s)", group.Name, dependency.Name, dependency.ID),
+				Description: dependency.Description,
+				Search:      strings.ToLower(group.Name + " " + dependency.Name + " " + dependency.ID + " " + dependency.Description),
+			})
+			ids = append(ids, dependency.ID)
+		}
 	}
-	selectedGroups, err := p.MultiChoice("Dependency categories", groups)
+	indexes, err := p.SearchAdd(items)
 	if err != nil {
 		return nil, err
 	}
-	var dependencies []string
-	for _, groupIndex := range selectedGroups {
-		group := capability.Values[groupIndex]
-		choices := make([]string, len(group.Values))
-		for i, dependency := range group.Values {
-			choices[i] = fmt.Sprintf("%s (%s)", dependency.Name, dependency.ID)
-		}
-		selected, err := p.MultiChoice(group.Name+" dependencies", choices)
-		if err != nil {
-			return nil, err
-		}
-		for _, index := range selected {
-			dependencies = append(dependencies, group.Values[index].ID)
-		}
+	dependencies := make([]string, len(indexes))
+	for i, index := range indexes {
+		dependencies[i] = ids[index]
 	}
 	return dependencies, nil
 }

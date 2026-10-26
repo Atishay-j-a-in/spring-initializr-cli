@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -88,41 +89,130 @@ func (p *Prompter) Choice(label string, choices []string, defaultIndex int) (int
 	}
 }
 
-func (p *Prompter) MultiChoice(label string, choices []string) ([]int, error) {
-	if len(choices) == 0 {
-		return nil, errors.New("no choices available")
+// SearchItem is one option in a searchable multi-select list.
+type SearchItem struct {
+	Display     string
+	Description string
+	Search      string
+}
+
+// SearchAdd runs an iterative search-and-add prompt. The user searches by
+// keywords, adds matches by number (or "a" for all), and submits an empty
+// search to finish. A single match is added immediately. Selected indexes are
+// returned in the order they were added.
+func (p *Prompter) SearchAdd(items []SearchItem) ([]int, error) {
+	if len(items) == 0 {
+		return nil, nil
 	}
+	fmt.Fprintf(p.out, "  %s\n", p.theme.Muted(fmt.Sprintf("%d available. Search by name, id, description, or category.", len(items))))
+	selected := make(map[int]bool)
+	var order []int
 	for {
-		PrintSection(p.out, p.theme, label)
-		for i, choice := range choices {
-			fmt.Fprintf(p.out, "  [%d] %s\n", i+1, choice)
+		if len(order) == 0 {
+			fmt.Fprintf(p.out, "  %s Selected: %s\n", p.theme.Accent("*"), p.theme.Muted("none"))
+		} else {
+			names := make([]string, len(order))
+			for i, index := range order {
+				names[i] = items[index].Display
+			}
+			fmt.Fprintf(p.out, "  %s Selected: %s\n", p.theme.Accent("*"), strings.Join(names, ", "))
 		}
-		fmt.Fprint(p.out, p.theme.Accent("> ")+"Choose comma-separated numbers, or press Enter for none: ")
-		value, err := p.read()
+		fmt.Fprintf(p.out, "%s Search dependencies, or press Enter when done: ", p.theme.Accent(">"))
+		query, err := p.read()
 		if err != nil {
 			return nil, err
 		}
-		if value == "" {
-			return nil, nil
+		if query == "" {
+			return order, nil
 		}
-		seen := make(map[int]bool)
-		selected := make([]int, 0)
-		valid := true
-		for _, part := range strings.Split(value, ",") {
-			var n int
-			if _, err := fmt.Sscanf(strings.TrimSpace(part), "%d", &n); err != nil || n < 1 || n > len(choices) || seen[n] {
-				valid = false
-				break
-			}
-			seen[n] = true
-			selected = append(selected, n-1)
-		}
-		if !valid {
-			fmt.Fprintln(p.out, p.theme.Error("  ! Enter unique numbers from the displayed list, separated by commas."))
+		matches := matchItems(items, query)
+		if len(matches) == 0 {
+			fmt.Fprintln(p.out, p.theme.Warning(fmt.Sprintf("  ! No dependencies matched %q.", query)))
 			continue
 		}
-		return selected, nil
+		if len(matches) == 1 && !selected[matches[0]] {
+			index := matches[0]
+			selected[index] = true
+			order = append(order, index)
+			fmt.Fprintf(p.out, "  %s %s added.\n", p.theme.Accent("+"), items[index].Display)
+			continue
+		}
+		for {
+			for rank, index := range matches {
+				marker := " "
+				if selected[index] {
+					marker = "*"
+				}
+				fmt.Fprintf(p.out, "  %s [%d] %s", p.theme.Accent(marker), rank+1, items[index].Display)
+				if items[index].Description != "" {
+					fmt.Fprintf(p.out, " %s", p.theme.Muted("- "+items[index].Description))
+				}
+				fmt.Fprintln(p.out)
+			}
+			fmt.Fprintf(p.out, "%s Add comma-separated numbers, 'a' for all, or press Enter to search again: ", p.theme.Accent(">"))
+			value, err := p.read()
+			if err != nil {
+				return nil, err
+			}
+			if value == "" {
+				break
+			}
+			picks := matches
+			if !strings.EqualFold(value, "a") && !strings.EqualFold(value, "all") {
+				ranks, err := parseNumberList(value, len(matches))
+				if err != nil {
+					fmt.Fprintln(p.out, p.theme.Error("  ! "+err.Error()))
+					continue
+				}
+				picks = make([]int, len(ranks))
+				for i, rank := range ranks {
+					picks[i] = matches[rank]
+				}
+			}
+			for _, index := range picks {
+				if selected[index] {
+					fmt.Fprintf(p.out, "  %s %s is already selected.\n", p.theme.Warning("!"), items[index].Display)
+					continue
+				}
+				selected[index] = true
+				order = append(order, index)
+				fmt.Fprintf(p.out, "  %s %s added.\n", p.theme.Accent("+"), items[index].Display)
+			}
+			break
+		}
 	}
+}
+
+func matchItems(items []SearchItem, query string) []int {
+	terms := strings.Fields(strings.ToLower(query))
+	var matches []int
+	for i, item := range items {
+		matched := true
+		for _, term := range terms {
+			if !strings.Contains(item.Search, term) {
+				matched = false
+				break
+			}
+		}
+		if matched {
+			matches = append(matches, i)
+		}
+	}
+	return matches
+}
+
+func parseNumberList(value string, max int) ([]int, error) {
+	seen := make(map[int]bool)
+	picks := make([]int, 0)
+	for _, part := range strings.Split(value, ",") {
+		n, err := strconv.Atoi(strings.TrimSpace(part))
+		if err != nil || n < 1 || n > max || seen[n] {
+			return nil, fmt.Errorf("enter unique numbers from 1 to %d, separated by commas", max)
+		}
+		seen[n] = true
+		picks = append(picks, n-1)
+	}
+	return picks, nil
 }
 
 func (p *Prompter) Confirm(label string) (bool, error) {

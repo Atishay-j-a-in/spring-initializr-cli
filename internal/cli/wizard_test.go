@@ -28,7 +28,7 @@ func wizardMetadata() initializr.Metadata {
 
 func TestRunWizard(t *testing.T) {
 	var out bytes.Buffer
-	input := strings.NewReader("demo\n" + strings.Repeat("\n", 9) + "1\n1\n\ny\n")
+	input := strings.NewReader("demo\n" + strings.Repeat("\n", 9) + "web\n\n\ny\n")
 	config, err := RunWizard(input, &out, wizardMetadata(), t.TempDir(), Theme{})
 	if err != nil {
 		t.Fatal(err)
@@ -42,5 +42,47 @@ func TestRunWizardCancellation(t *testing.T) {
 	_, err := RunWizard(strings.NewReader("q\n"), &bytes.Buffer{}, wizardMetadata(), t.TempDir(), Theme{})
 	if err != ErrCanceled {
 		t.Fatalf("expected cancellation, got %v", err)
+	}
+}
+
+func searchMetadata() initializr.DependencyCapability {
+	return initializr.DependencyCapability{Values: []initializr.DependencyGroup{
+		{Name: "Web", Values: []initializr.Dependency{
+			{ID: "web", Name: "Spring Web", Description: "Build web apps with MVC."},
+			{ID: "webflux", Name: "Spring WebFlux", Description: "Reactive web support."},
+		}},
+		{Name: "SQL", Values: []initializr.Dependency{
+			{ID: "data-jpa", Name: "Spring Data JPA", Description: "JPA persistence with Hibernate."},
+		}},
+	}}
+}
+
+func TestChooseDependenciesSearch(t *testing.T) {
+	var out bytes.Buffer
+	input := strings.NewReader("persistence\nweb\n1,2\n\n")
+	dependencies, err := chooseDependencies(NewPrompter(input, &out, Theme{}), searchMetadata())
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected := []string{"data-jpa", "web", "webflux"}
+	if len(dependencies) != len(expected) {
+		t.Fatalf("unexpected dependencies: %v", dependencies)
+	}
+	for i := range expected {
+		if dependencies[i] != expected[i] {
+			t.Fatalf("unexpected dependencies: %v", dependencies)
+		}
+	}
+}
+
+func TestChooseDependenciesSearchByCategory(t *testing.T) {
+	var out bytes.Buffer
+	input := strings.NewReader("sql\n\n")
+	dependencies, err := chooseDependencies(NewPrompter(input, &out, Theme{}), searchMetadata())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(dependencies) != 1 || dependencies[0] != "data-jpa" {
+		t.Fatalf("unexpected dependencies: %v", dependencies)
 	}
 }

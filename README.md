@@ -24,6 +24,7 @@ The line-based wizard keeps the setup flow readable while providing optional gre
 ## Features
 
 - Current Spring Boot, Java, build-system, packaging, language, and dependency options come directly from Spring Initializr.
+- Dependencies are picked by search: type a keyword, category, or description phrase, then add matches by number.
 - A guided, colored terminal interface works in Windows Terminal, PowerShell, macOS Terminal, and Linux terminals.
 - Plain-text output is retained for redirected logs. Use `--no-color` or `NO_COLOR=1` to disable ANSI colors.
 - Downloads are size-limited and validated as ZIP archives before extraction.
@@ -132,7 +133,7 @@ Start the wizard with no arguments:
 spring-create
 ```
 
-Press Enter to accept a shown default. Enter comma-separated numbers for multi-select lists. Type `q` or `quit` at any prompt to cancel. Ctrl+C also cancels safely.
+Press Enter to accept a shown default. For dependencies, search by name, id, description, or category, add matches with comma-separated numbers (or `a` for all matches), and press Enter on an empty search when you are finished. A dependency with a single match is added immediately. Type `q` or `quit` at any prompt to cancel. Ctrl+C also cancels safely.
 
 ```text
 --help, -h       Print usage
