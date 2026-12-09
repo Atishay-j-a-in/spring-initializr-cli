@@ -45,4 +45,11 @@ func TestParseArgs(t *testing.T) {
 			t.Fatalf("unexpected: %#v %v %q", opts, err, out.String())
 		}
 	})
+	t.Run("update", func(t *testing.T) {
+		var out bytes.Buffer
+		opts, err := ParseArgs([]string{"--update"}, &out, "test")
+		if err != nil || !opts.Update {
+			t.Fatalf("unexpected: %#v %v", opts, err)
+		}
+	})
 }

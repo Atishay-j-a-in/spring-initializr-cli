@@ -45,6 +45,33 @@ func TestRunWizardCancellation(t *testing.T) {
 	}
 }
 
+func TestDefaultPackageName(t *testing.T) {
+	cases := map[string][2]string{
+		"com.example.demo":    {"com.example", "demo"},
+		"com.example.myapp":   {"com.example", "my-app"},
+		"io.acme.myapp":       {"io.acme", "MyApp"},
+		"com.example._2fa":    {"com.example", "2fa"},
+		"com.example.foo.bar": {"com.example", "foo.bar"},
+	}
+	for expected, inputs := range cases {
+		if got := defaultPackageName(inputs[0], inputs[1]); got != expected {
+			t.Errorf("defaultPackageName(%q, %q) = %q, want %q", inputs[0], inputs[1], got, expected)
+		}
+	}
+}
+
+func TestRunWizardDerivedPackageName(t *testing.T) {
+	var out bytes.Buffer
+	input := strings.NewReader("my-app\ncom.acme\n" + strings.Repeat("\n", 8) + "web\n\n\ny\n")
+	config, err := RunWizard(input, &out, wizardMetadata(), t.TempDir(), Theme{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.PackageName != "com.acme.myapp" {
+		t.Fatalf("unexpected package name: %q, want %q", config.PackageName, "com.acme.myapp")
+	}
+}
+
 func searchMetadata() initializr.DependencyCapability {
 	return initializr.DependencyCapability{Values: []initializr.DependencyGroup{
 		{Name: "Web", Values: []initializr.Dependency{

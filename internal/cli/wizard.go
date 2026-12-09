@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	"example.com/spring-create/internal/initializr"
 	"example.com/spring-create/internal/validate"
@@ -46,7 +47,7 @@ func RunWizard(in io.Reader, out io.Writer, metadata initializr.Metadata, output
 	if err != nil {
 		return ProjectConfig{}, err
 	}
-	packageName, err := promptValidated(p, "Base package name", metadata.PackageName.Default, true, validate.JavaPackage)
+	packageName, err := promptValidated(p, "Base package name", defaultPackageName(groupID, name), true, validate.JavaPackage)
 	if err != nil {
 		return ProjectConfig{}, err
 	}
@@ -127,6 +128,32 @@ func promptValidated(p *Prompter, label, defaultValue string, required bool, val
 		}
 		return value, nil
 	}
+}
+
+// defaultPackageName derives a valid Java package name from the group ID and
+// project name, e.g. ("com.acme", "my-app") -> "com.acme.myapp".
+func defaultPackageName(groupID, projectName string) string {
+	combined := strings.ToLower(groupID + "." + projectName)
+	var cleaned strings.Builder
+	for _, r := range combined {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '.' {
+			cleaned.WriteRune(r)
+		}
+	}
+	var segments []string
+	for _, segment := range strings.Split(cleaned.String(), ".") {
+		if segment == "" {
+			continue
+		}
+		if segment[0] >= '0' && segment[0] <= '9' {
+			segment = "_" + segment
+		}
+		segments = append(segments, segment)
+	}
+	if len(segments) == 0 {
+		return strings.ToLower(groupID)
+	}
+	return strings.Join(segments, ".")
 }
 
 func selectCapability(p *Prompter, label string, capability initializr.SelectCapability) (string, error) {

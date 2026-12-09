@@ -20,6 +20,7 @@ type Options struct {
 	Verbose     bool
 	ShowHelp    bool
 	ShowVersion bool
+	Update      bool
 }
 
 func ParseArgs(args []string, out io.Writer, version string) (Options, error) {
@@ -34,6 +35,7 @@ func ParseArgs(args []string, out io.Writer, version string) (Options, error) {
 	fs.BoolVar(&opts.ShowHelp, "help", false, "print usage")
 	fs.BoolVar(&opts.ShowHelp, "h", false, "print usage")
 	fs.BoolVar(&opts.ShowVersion, "version", false, "print version")
+	fs.BoolVar(&opts.Update, "update", false, "update to the latest release")
 	fs.Usage = func() { printUsage(out, fs) }
 
 	if err := fs.Parse(args); err != nil {

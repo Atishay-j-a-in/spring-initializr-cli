@@ -25,6 +25,7 @@ The line-based wizard keeps the setup flow readable while providing optional gre
 
 - Current Spring Boot, Java, build-system, packaging, language, and dependency options come directly from Spring Initializr.
 - Dependencies are picked by search: type a keyword, category, or description phrase, then add matches by number.
+- Self-update with `spring-create --update`: downloads the latest GitHub release, verifies its checksum, and replaces the binary in place.
 - A guided, colored terminal interface works in Windows Terminal, PowerShell, macOS Terminal, and Linux terminals.
 - Plain-text output is retained for redirected logs. Use `--no-color` or `NO_COLOR=1` to disable ANSI colors.
 - Downloads are size-limited and validated as ZIP archives before extraction.
@@ -138,11 +139,20 @@ Press Enter to accept a shown default. For dependencies, search by name, id, des
 ```text
 --help, -h       Print usage
 --version        Print the compiled version
+--update         Update to the latest release
 --url URL        Use another compatible Initializr service
 --output DIR     Set the default output parent directory
 --no-color       Disable ANSI color output
 --verbose        Print diagnostic context to stderr
 ```
+
+Update to the latest release:
+
+```sh
+spring-create --update
+```
+
+The update downloads the release for your platform from GitHub, verifies its published SHA-256 checksum, and replaces the running binary in place.
 
 Examples:
 

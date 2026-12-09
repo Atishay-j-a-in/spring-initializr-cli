@@ -12,6 +12,7 @@ import (
 	"example.com/spring-create/internal/cli"
 	"example.com/spring-create/internal/initializr"
 	"example.com/spring-create/internal/project"
+	"example.com/spring-create/internal/update"
 )
 
 const (
@@ -51,6 +52,15 @@ func Run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		return NewError(ExitInput, "%w", err)
 	}
 	if opts.ShowHelp || opts.ShowVersion {
+		return nil
+	}
+	if opts.Update {
+		if err := update.Run(ctx, version, out); err != nil {
+			if errors.Is(err, update.ErrNetwork) {
+				return NewError(ExitNetwork, "%v", err)
+			}
+			return NewError(ExitFile, "%v", err)
+		}
 		return nil
 	}
 	if !cli.IsInteractive(in) {
