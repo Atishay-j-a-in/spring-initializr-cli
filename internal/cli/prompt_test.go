@@ -111,3 +111,63 @@ func TestSearchAddCancellation(t *testing.T) {
 		t.Fatalf("expected cancellation, got %v", err)
 	}
 }
+
+func TestSearchAddDeselect(t *testing.T) {
+	var out bytes.Buffer
+	input := strings.NewReader("spring\n1,2\nds\n1\n\n\n")
+	indexes, err := NewPrompter(input, &out, Theme{}).SearchAdd(searchItems())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(indexes) != 1 || indexes[0] != 1 {
+		t.Fatalf("unexpected indexes: %v, output:\n%s", indexes, out.String())
+	}
+	if !strings.Contains(out.String(), "Web / Spring Web (web) removed.") {
+		t.Fatalf("expected removal notice, got %q", out.String())
+	}
+}
+
+func TestSearchAddDeselectNone(t *testing.T) {
+	var out bytes.Buffer
+	input := strings.NewReader("ds\n\n")
+	indexes, err := NewPrompter(input, &out, Theme{}).SearchAdd(searchItems())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(indexes) != 0 {
+		t.Fatalf("unexpected indexes: %v", indexes)
+	}
+	if !strings.Contains(out.String(), "No dependencies selected") {
+		t.Fatalf("expected empty-selection notice, got %q", out.String())
+	}
+}
+
+func TestSearchAddDeselectInvalidNumber(t *testing.T) {
+	var out bytes.Buffer
+	input := strings.NewReader("reactive\nds\n9\n\n\n")
+	indexes, err := NewPrompter(input, &out, Theme{}).SearchAdd(searchItems())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(indexes) != 1 || indexes[0] != 1 {
+		t.Fatalf("unexpected indexes: %v, output:\n%s", indexes, out.String())
+	}
+	if !strings.Contains(out.String(), "enter unique numbers") {
+		t.Fatalf("expected number validation error, got %q", out.String())
+	}
+}
+
+func TestSearchAddDeselectAll(t *testing.T) {
+	var out bytes.Buffer
+	input := strings.NewReader("spring\na\nds\n1,2,3\n\n")
+	indexes, err := NewPrompter(input, &out, Theme{}).SearchAdd(searchItems())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(indexes) != 0 {
+		t.Fatalf("unexpected indexes: %v", indexes)
+	}
+	if !strings.Contains(out.String(), "Selected: none") {
+		t.Fatalf("expected empty selection after removal, got %q", out.String())
+	}
+}

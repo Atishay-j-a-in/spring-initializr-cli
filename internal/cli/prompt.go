@@ -117,13 +117,20 @@ func (p *Prompter) SearchAdd(items []SearchItem) ([]int, error) {
 			}
 			fmt.Fprintf(p.out, "  %s Selected: %s\n", p.theme.Accent("*"), strings.Join(names, ", "))
 		}
-		fmt.Fprintf(p.out, "%s Search dependencies, or press Enter when done: ", p.theme.Accent(">"))
+		fmt.Fprintf(p.out, "%s Search dependencies/enter ds to deselect, or press Enter when done: ", p.theme.Accent(">"))
 		query, err := p.read()
 		if err != nil {
 			return nil, err
 		}
 		if query == "" {
 			return order, nil
+		}
+		if strings.EqualFold(query, "ds") || strings.EqualFold(query, "deselect") {
+			order, err = p.deselectItems(items, order, selected)
+			if err != nil {
+				return nil, err
+			}
+			continue
 		}
 		matches := matchItems(items, query)
 		if len(matches) == 0 {
@@ -180,6 +187,52 @@ func (p *Prompter) SearchAdd(items []SearchItem) ([]int, error) {
 			}
 			break
 		}
+	}
+}
+
+// deselectItems shows the current selection and removes the chosen entries,
+// returning the updated selection order. The user returns to the search
+// prompt after a removal or by submitting an empty line.
+func (p *Prompter) deselectItems(items []SearchItem, order []int, selected map[int]bool) ([]int, error) {
+	if len(order) == 0 {
+		fmt.Fprintln(p.out, p.theme.Warning("  ! No dependencies selected."))
+		return order, nil
+	}
+	for {
+		for rank, index := range order {
+			fmt.Fprintf(p.out, "  [%d] %s", rank+1, items[index].Display)
+			if items[index].Description != "" {
+				fmt.Fprintf(p.out, " %s", p.theme.Muted("- "+items[index].Description))
+			}
+			fmt.Fprintln(p.out)
+		}
+		fmt.Fprintf(p.out, "%s Enter comma-separated numbers to remove, or press Enter to go back: ", p.theme.Accent(">"))
+		value, err := p.read()
+		if err != nil {
+			return nil, err
+		}
+		if value == "" {
+			return order, nil
+		}
+		ranks, err := parseNumberList(value, len(order))
+		if err != nil {
+			fmt.Fprintln(p.out, p.theme.Error("  ! "+err.Error()))
+			continue
+		}
+		remove := make(map[int]bool, len(ranks))
+		for _, rank := range ranks {
+			remove[rank] = true
+		}
+		remaining := make([]int, 0, len(order)-len(remove))
+		for rank, index := range order {
+			if remove[rank] {
+				delete(selected, index)
+				fmt.Fprintf(p.out, "  %s %s removed.\n", p.theme.Warning("-"), items[index].Display)
+				continue
+			}
+			remaining = append(remaining, index)
+		}
+		return remaining, nil
 	}
 }
 
